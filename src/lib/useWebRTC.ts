@@ -522,8 +522,7 @@ export function useWebRTC(roomId: string | null, nickname: string, credential: {
     async (file: File, optionsOrHours: number | UploadOptions = 24) => {
       if (!isRoomActive) return;
 
-      if (fileStorageConfigured()) {
-        if (!fileSessionToken) throw new Error("File storage is not ready. Reconnect and try again.");
+      if (fileStorageConfigured() && fileSessionToken) {
         const pendingId = uuidv4();
         setTransferProgress((prev) => ({
           ...prev,
@@ -577,6 +576,11 @@ export function useWebRTC(roomId: string | null, nickname: string, credential: {
             ...prev,
             [pendingId]: { ...prev[pendingId], progress: 100, done: true },
           }));
+          return;
+        } catch (error) {
+          // Storage configuration must not disable sharing altogether. The
+          // relay retains the legacy chunk protocol as a short-file fallback.
+          console.warn("[File transfer] R2 upload failed; using relay fallback.", error);
         } finally {
           setTimeout(() => {
             setTransferProgress((prev) => {
@@ -586,7 +590,10 @@ export function useWebRTC(roomId: string | null, nickname: string, credential: {
             });
           }, 3000);
         }
-        return;
+      }
+
+      if (fileStorageConfigured() && !fileSessionToken) {
+        console.warn("[File transfer] No R2 session from the relay; using relay fallback.");
       }
 
       const fileId = uuidv4();

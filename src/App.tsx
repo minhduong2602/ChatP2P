@@ -1142,7 +1142,7 @@ function ChatRoom({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              disabled={!isRoomReady || (fileStorageConfigured() && !fileSessionToken)}
+              disabled={!isRoomReady}
               className="p-2 text-[#8f8f8f] hover:text-[#171717] transition-colors rounded-[6px] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
               title="Attach files (multiple supported)"
             >
