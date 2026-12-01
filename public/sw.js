@@ -1,4 +1,4 @@
-const CACHE_NAME = "chatp2p-v1";
+const CACHE_NAME = "chatp2p-v2";
 const STATIC_ASSETS = ["/", "/index.html"];
 
 self.addEventListener("install", (event) => {
@@ -22,12 +22,12 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  // Skip WebSocket / PartyKit connections
-  if (
-    event.request.url.includes("partykit") ||
-    event.request.url.includes("party") ||
-    event.request.method !== "GET"
-  ) {
+  const url = new URL(event.request.url);
+
+  // Only cache this application's same-origin GET requests. Requests to
+  // PartyKit, R2, fonts, and other third parties must keep their normal
+  // browser behavior.
+  if (event.request.method !== "GET" || url.origin !== self.location.origin) {
     return;
   }
 
@@ -42,6 +42,20 @@ self.addEventListener("fetch", (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(event.request))
+      .catch(async () => {
+        const cached = await caches.match(event.request);
+        if (cached) return cached;
+
+        // A navigation such as /?room=... will not have its exact URL in the
+        // cache, but the cached app shell can still boot when offline.
+        if (event.request.mode === "navigate") {
+          return (await caches.match("/index.html")) || (await caches.match("/")) || new Response("Offline", {
+            status: 503,
+            headers: { "Content-Type": "text/plain; charset=utf-8" },
+          });
+        }
+
+        return new Response("Offline", { status: 504 });
+      })
   );
 });
